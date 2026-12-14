@@ -7,7 +7,7 @@ networks:
 
 services:
   db:
-    image: mariadb:10.11
+    image: mariadb:10.11.20
     restart: ${RESTART}
     environment:
       MYSQL_RANDOM_ROOT_PASSWORD: "true"
@@ -20,8 +20,9 @@ services:
     networks:
       - backend
 
-  mailhog:
-    build: ./docker/mailhog
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: ${RESTART}
     expose:
       - 8025
       - 1025
@@ -32,19 +33,19 @@ services:
       # enable traefik
       - "traefik.enable=true"
       - "traefik.docker.network=reverse-proxy"
-      - "traefik.http.services.mailhog.loadbalancer.server.port=8025"
+      - "traefik.http.services.mailpit.loadbalancer.server.port=8025"
       # http
-      - "traefik.http.routers.mailhog.rule=Host(`mailhog.passbolt.localhost`)"
-      - "traefik.http.routers.mailhog.entrypoints=web"
+      - "traefik.http.routers.mailpit.rule=Host(`mailpit.${DOMAIN}`)"
+      - "traefik.http.routers.mailpit.entrypoints=web"
 
   passbolt:
-    image: passbolt/passbolt:latest-ce
+    image: passbolt/passbolt:5.19.0-1-ce
     #Alternatively you can use rootless:
-    #image: passbolt/passbolt:latest-ce-non-root
+    #image: passbolt/passbolt:5.19.0-1-ce-non-root
     restart: ${RESTART}
     depends_on:
       - db
-      - mailhog
+      - mailpit
     environment:
       APP_FULL_BASE_URL: http://${DOMAIN}
       DATASOURCES_DEFAULT_HOST: "db"
@@ -56,7 +57,7 @@ services:
       EMAIL_TRANSPORT_DEFAULT_HOST: ${MAIL_HOST}
       EMAIL_TRANSPORT_DEFAULT_PORT: ${MAIL_PORT}
       EMAIL_TRANSPORT_DEFAULT_USERNAME: ${MAIL_USER}
-      EMAIL_TRANSPORT_DEFAULT_PASSWORD: ${MAIL_PASSWORT}
+      EMAIL_TRANSPORT_DEFAULT_PASSWORD: ${MAIL_PASSWORD}
       EMAIL_TRANSPORT_DEFAULT_TLS: ${MAIL_TLS}
     volumes:
       - gpg_volume:/etc/passbolt/gpg
