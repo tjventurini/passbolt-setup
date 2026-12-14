@@ -2,6 +2,8 @@
 
 This is my [Passbolt](https://www.passbolt.com/) Community Edition Docker 🐳 setup. It expects a [Traefik](https://traefik.io/) reverse proxy on the external Docker network `reverse-proxy` that terminates TLS (Let's Encrypt resolver `letsencrypt`, entrypoints `web`/`websecure`).
 
+In production Traefik must redirect `web` to `websecure`: `docker-compose.prod.yml` sets `HTTPS=on` and `PASSBOLT_SSL_FORCE=true`, so passbolt treats every request as HTTPS (HSTS, secure cookies) although Traefik forwards it over plain HTTP inside the Docker network.
+
 ## Versions
 
 All images are pinned to exact versions, so every upgrade shows up in `git diff`:
