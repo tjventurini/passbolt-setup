@@ -1,6 +1,18 @@
 # Passbolt Setup
 
-This is my [Passbolt](https://www.passbolt.com/) Docker 🐳 Setup.
+This is my [Passbolt](https://www.passbolt.com/) Community Edition Docker 🐳 setup. It expects a [Traefik](https://traefik.io/) reverse proxy on the external Docker network `reverse-proxy` that terminates TLS (Let's Encrypt resolver `letsencrypt`, entrypoints `web`/`websecure`).
+
+## Versions
+
+All images are pinned to exact versions, so every upgrade shows up in `git diff`:
+
+| Service | Image |
+| --- | --- |
+| Passbolt | `passbolt/passbolt:5.19.0-1-ce` |
+| MariaDB | `mariadb:10.11.20` |
+| Mailpit (local only) | `axllent/mailpit:v1.35.1` |
+
+Passbolt releases are published on [GitHub](https://github.com/passbolt/passbolt_api/releases). Check the **Security** section of the release notes there; the changelog on passbolt.com does not always list it.
 
 ## Setup
 
@@ -10,32 +22,47 @@ Run the following to clone the repository.
 git clone git@github.com:tjventurini/passbolt-setup.git
 ```
 
-Now run `make init` to initialize the setup and follow the instructions from there.
+Now run `make init` to initialize the setup and follow the instructions from there. It creates `.env` from `.env.example` with a random `DB_PASSWORD`. Adjust `DOMAIN` and the `MAIL_*` settings in `.env` before you run `make up`, then create the first user with `make create-admin`.
+
+`.env`, `docker-compose.yml` and everything in `backups/` are ignored by git. Never commit them: the backups contain the server's private GPG key.
+
+## Upgrading
+
+1. Bump the image tags in `docker-compose.local.yml` and `docker-compose.prod.yml` and read the release notes for migration notes.
+2. On the server: `git pull`, then `make update`. This creates a backup, pulls the new images, recreates the containers (Passbolt runs its database migrations on start) and prints the version and the healthcheck.
 
 ## Commands
 
 In the `Makefile` you have the following commands available. You can run them using `make <command>`.
 
-`make init` This command copies the .env.example file to .env. It then asks if this is a production environment. If the answer is "y", it creates a symbolic link from docker-compose.prod.yml to docker-compose.yml. If the answer is not "y", it creates a symbolic link from docker-compose.local.yml to docker-compose.yml.
+`make init`: Copies `.env.example` to `.env` (unless `.env` already exists) and sets a random database password. It then asks if this is a production environment and links `docker-compose.prod.yml` or `docker-compose.local.yml` to `docker-compose.yml`.
 
-`make up` and `make start`: These commands start the Docker Compose services in detached mode.
+`make up` and `make start`: Start the Docker Compose services in detached mode.
 
-`make down` and `make stop`: These commands stop the Docker Compose services and remove the containers, networks, and, if specified, volumes.
+`make down` and `make stop`: Stop the Docker Compose services and remove the containers and networks. Volumes are kept.
 
-`make restart`: This command restarts the Docker Compose services by first executing `down` and then `up`.
+`make restart`: Runs `down` and then `up`.
 
-`make logs`: This command shows the logs of the Docker Compose services.
+`make logs`: Shows the logs of the Docker Compose services.
 
-`make tail`: This command follows the logs of the Docker Compose services.
+`make tail`: Follows the logs of the Docker Compose services.
 
-`make ps`: This command shows the status of the Docker Compose services.
+`make ps`: Shows the status of the Docker Compose services.
 
-`make clear`: This command stops the Docker Compose services, removes the containers, networks, volumes, docker-compose.yml file, and .env file.
+`make clear`: Stops the services and removes the containers, networks, **volumes** (database and keys), `docker-compose.yml` and `.env`. Run `make backup` first if you need the data.
 
-`make login-passbol`t: This command logs into the passbolt service's container with a bash shell.
+`make login-passbolt`: Opens a bash shell in the passbolt container.
 
-`make login-db`: This command logs into the db service's container and starts a MySQL shell with the specified user, password, and database.
+`make login-db`: Opens a MariaDB shell for the passbolt database.
 
-`make backup`: This command creates a backup of the database and some specific files. It first echoes a message indicating that the backup is being created. It then executes a mysqldump command to create a SQL dump of the database. This dump is redirected to a file in the ./backups directory. It then copies the private and public server keys from the passbolt service's container to the ./backups directory. It also creates a tarball of the avatars directory in the passbolt service's container and saves it in the ./backups directory. Finally, it echoes a message indicating that the backup has been created.
+`make backup`: Writes a database dump, the server's GPG key pair and the avatars to `./backups`.
 
-`create-admin`: Reads firstname, lastname and email from the command line and creates an admin user with these information.
+`make update`: Runs `backup`, pulls the images, recreates the containers and runs `version` and `healthcheck`.
+
+`make healthcheck`: Runs Passbolt's healthcheck.
+
+`make version`: Prints the running Passbolt version.
+
+`make create-admin`: Reads first name, last name and email from the command line and registers an admin user with them.
+
+Locally, sent emails are caught by Mailpit at `http://mailpit.<DOMAIN>`.
